@@ -1,3 +1,4 @@
+import { lockedBy, usePlanAccess } from '../../services/planAccess';
 import { ChargesSection } from '../../components/charges/ChargesSection';
 import { FlatAreasSection } from '../../components/charges/FlatAreasSection';
 import { BulkImportSection } from '../../components/charges/BulkImportSection';
@@ -61,6 +62,7 @@ function ServicesAccordionSection({
 }
 
 export function SettingsModule() {
+  const planAccess = usePlanAccess();
   const { theme } = useTheme();
   const { alert, confirm } = useAppAlert();
   const settingsLoad = useAsyncLoad(fetchMaintenanceSettings, []);
@@ -359,7 +361,7 @@ export function SettingsModule() {
     >
       {pageLoading ? <ListLoading /> : null}
 
-      {!pageLoading ? (
+      {!pageLoading && lockedBy(planAccess, 'charges') === null ? (
       <ServicesAccordionSection
         title="Charges (sinking fund, parking, water…)"
         expanded={expandedSections.charges}
@@ -379,7 +381,7 @@ export function SettingsModule() {
       </ServicesAccordionSection>
       ) : null}
 
-      {!pageLoading ? (
+      {!pageLoading && lockedBy(planAccess, 'bulk-import') === null ? (
       <ServicesAccordionSection
         title="Bulk import from Excel (vehicles, flat areas)"
         expanded={expandedSections.imports}
@@ -399,7 +401,7 @@ export function SettingsModule() {
       </ServicesAccordionSection>
       ) : null}
 
-      {!pageLoading ? (
+      {!pageLoading && lockedBy(planAccess, 'activity-log') === null ? (
       <ServicesAccordionSection
         title="Activity log"
         expanded={expandedSections.activity}

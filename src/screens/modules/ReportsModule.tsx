@@ -1,3 +1,4 @@
+import { lockedBy, usePlanAccess } from '../../services/planAccess';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BookView, FlatStatementView } from '../../components/reports/AccountsViews';
@@ -21,6 +22,7 @@ import { formatDate, formatInr } from '../../utils/format';
 import { unitName } from '../../utils/unitName';
 
 export function ReportsModule() {
+  const planAccess = usePlanAccess();
   const { theme } = useTheme();
   const [period, setPeriod] = useState<ReportPeriod>('THIS_FY');
   const [open, setOpen] = useState<'book' | 'statement' | 'year' | null>(null);
@@ -203,7 +205,7 @@ export function ReportsModule() {
         </SectionCard>
       ) : null}
 
-      {!pageLoading ? (
+      {!pageLoading && lockedBy(planAccess, 'year-end') === null ? (
         <SectionCard title="Year End" subtitle="Receipts & Payments, Income & Expenditure, and closing the year after audit">
           {open === 'year' ? (
             <YearEndView />

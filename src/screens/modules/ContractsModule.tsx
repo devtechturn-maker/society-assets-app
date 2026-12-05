@@ -1,3 +1,4 @@
+import { lockedBy, usePlanAccess } from '../../services/planAccess';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AddContractModal } from '../../components/contracts/AddContractModal';
@@ -13,6 +14,8 @@ import { SimpleTabs } from '../../components/office/SimpleTabs';
 
 /** v23: contracts plus the asset register. */
 export function ContractsModule() {
+  const assetsOpen = lockedBy(usePlanAccess(), 'assets') === null;
+  if (!assetsOpen) return <ContractsList />;
   return (
     <SimpleTabs
       tabs={[

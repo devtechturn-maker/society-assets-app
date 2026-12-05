@@ -1,3 +1,4 @@
+import { lockedBy, usePlanAccess } from '../../services/planAccess';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeContext';
@@ -20,10 +21,11 @@ export function NoticesAndPolls({
 }) {
   const { theme } = useTheme();
   const [tab, setTab] = useState<'notices' | 'polls'>('notices');
+  const pollsOpen = lockedBy(usePlanAccess(), 'polls') === null;
   return (
     <View style={{ flex: 1, backgroundColor: theme.pageBg }}>
       <View style={[styles.tabs, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
-        {(['notices', 'polls'] as const).map((t) => {
+        {(pollsOpen ? (['notices', 'polls'] as const) : (['notices'] as const)).map((t) => {
           const on = t === tab;
           return (
             <Pressable

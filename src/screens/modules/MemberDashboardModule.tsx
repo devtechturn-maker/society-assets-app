@@ -1,3 +1,4 @@
+import { lockedBy, usePlanAccess } from '../../services/planAccess';
 import { useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,6 +29,7 @@ type Props = {
 };
 
 export function MemberDashboardModule({ onOpenProfile, onOpenNotice, onOpenVisitors }: Props) {
+  const planAccess = usePlanAccess();
   const { theme } = useTheme();
   const overview = useAsyncLoad(fetchMemberOverview, []);
   const due = useAsyncLoad(fetchMemberMaintenanceDue, []);
@@ -138,7 +140,7 @@ export function MemberDashboardModule({ onOpenProfile, onOpenNotice, onOpenVisit
         </View>
       ) : null}
 
-      <SosButton />
+      {lockedBy(planAccess, 'visitors') === null ? <SosButton /> : null}
 
       {overview.error ? <ListError message={overview.error} /> : null}
       {overview.loading && !overview.data ? <ListLoading /> : null}

@@ -1,3 +1,4 @@
+import { lockedBy, usePlanAccess } from '../../services/planAccess';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -43,6 +44,7 @@ const TABS: { key: Tab; label: string }[] = [
  */
 export function MemberPaymentsModule() {
   const { theme } = useTheme();
+  const planAccess = usePlanAccess();
   const { alert, confirm } = useAppAlert();
   const [tab, setTab] = useState<Tab>('PENDING_REVIEW');
   const [items, setItems] = useState<MaintenancePaymentSubmission[]>([]);
@@ -129,7 +131,7 @@ export function MemberPaymentsModule() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.pageBg }}>
       <View style={[styles.tabs, { borderColor: theme.cardBorder, backgroundColor: theme.cardBg }]}>
-        {TABS.map((t) => {
+        {TABS.filter((t) => t.key !== 'BANK' || lockedBy(planAccess, 'bank-match') === null).map((t) => {
           const on = tab === t.key;
           return (
             <Pressable key={t.key} onPress={() => setTab(t.key)} style={[styles.tab, on ? { borderBottomColor: theme.accent } : null]}>
