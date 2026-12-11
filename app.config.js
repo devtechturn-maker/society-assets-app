@@ -53,6 +53,16 @@ module.exports = ({ config }) => {
       ...appJson.expo,
       ...config?.expo,
       plugins,
+      ...(profile === 'production'
+        ? {
+            // App Store build talks only to https://societyassets.in: drop the http exception for the old test server IP.
+            ios: (() => {
+              const ios = { ...appJson.expo.ios, ...config?.expo?.ios };
+              const { NSAppTransportSecurity, ...infoPlist } = ios.infoPlist ?? {};
+              return { ...ios, infoPlist };
+            })(),
+          }
+        : {}),
       ...(storeBuild
         ? {
             autolinking: {
