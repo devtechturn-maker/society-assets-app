@@ -60,6 +60,7 @@
     "preview": {
       "ios": {},
       "android": {
+        "serviceAccountKeyPath": "../secrets/play-service-account.json",
         "track": "internal",
         "releaseStatus": "draft"
       }
@@ -67,7 +68,9 @@
     "production": {
       "ios": {},
       "android": {
-        "track": "production"
+        "serviceAccountKeyPath": "../secrets/play-service-account.json",
+        "track": "production",
+        "releaseStatus": "draft"
       }
     }
   }
