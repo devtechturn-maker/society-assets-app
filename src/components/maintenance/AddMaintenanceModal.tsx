@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { ModalKeyboardAvoidingView } from '../KeyboardSafeView';
 import axios from 'axios';
-import { addMaintenance, fetchMembers, type PaymentType } from '../../services/api';
+import { addMaintenance, fetchMembers, recordBankLine, type PaymentType } from '../../services/api';
 import { useAppAlert } from '../../context/AppAlertContext';
 import { useTheme } from '../../theme/ThemeContext';
 import type { SocietyMember } from '../../types/api';
@@ -35,7 +35,16 @@ type Props = {
   onClose: () => void;
   onSaved: () => void;
   /** v21: a bank credit to record (amount, date, UTR); the office then picks the flat and months. */
-  prefill?: { amount: number; date: string; referenceNo?: string | null; note?: string } | null;
+  prefill?: {
+    amount: number;
+    date: string;
+    referenceNo?: string | null;
+    note?: string;
+    /** v26: the flat suggested from the UPI note in the bank narration. */
+    memberId?: string | null;
+    /** v26: save through the statement line so it shows as recorded (also when the bank gave no UTR). */
+    bankLine?: { statementId: string; lineId: string } | null;
+  } | null;
 };
 
 export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Props) {
@@ -64,7 +73,10 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
     setPaymentType('ONLINE');
     setReferenceNo(prefill.referenceNo ?? '');
     setDescription(prefill.note ?? 'From bank statement');
+    if (prefill.memberId) setMemberId(prefill.memberId);
+    if (prefill.date && /^\d{4}-\d{2}/.test(prefill.date)) setFromMonth(prefill.date.slice(0, 7));
   }, [visible, prefill]);
+  const fromBankLine = !!prefill?.bankLine;
 
   const selectedMember = members.find((m) => m.id === memberId);
 
@@ -123,14 +135,22 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
       return;
     }
 
-    if (paymentType === 'ONLINE' && !screenshot && !referenceNo.trim()) {
+    if (!fromBankLine && paymentType === 'ONLINE' && !screenshot && !referenceNo.trim()) {
       alert('Payment proof', 'Attach a screenshot or enter the UTR / reference number of the online payment.', { variant: 'error' });
       return;
     }
 
     setSaving(true);
     try {
-      await addMaintenance({
+      if (prefill?.bankLine) {
+        // Amount, date and bank reference come from the statement line itself.
+        await recordBankLine(prefill.bankLine.statementId, prefill.bankLine.lineId, {
+          memberId,
+          collectBalance,
+          fromMonth: fromMonth.trim(),
+          toMonth: toMonth.trim() ? toMonth.trim() : null,
+        });
+      } else await addMaintenance({
         memberId,
         amount: amountNum,
         description: description.trim(),
@@ -226,6 +246,15 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
               ) : null}
             </Field>
 
+            {fromBankLine ? (
+              <Field label="From the bank statement" theme={theme}>
+                <Text style={{ color: theme.text, fontWeight: '700' }}>
+                  ₹{amount} received on {expenseDate}
+                  {referenceNo ? ` · ref ${referenceNo}` : ''}
+                </Text>
+              </Field>
+            ) : (
+            <>
             <Field label="Amount (INR)" theme={theme}>
               <TextInput
                 style={inputStyle(theme)}
@@ -246,6 +275,8 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
                 placeholderTextColor={theme.placeholder}
               />
             </Field>
+            </>
+            )}
 
             <Field label="Recording" theme={theme}>
               <View style={styles.payRow}>
@@ -283,6 +314,7 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
             </>
             )}
 
+            {fromBankLine ? null : (
             <Field label="Payment Type" theme={theme}>
               <View style={styles.payRow}>
                 <PayChip label="Cash" active={paymentType === 'CASH'} onPress={() => setPaymentType('CASH')} theme={theme} />
@@ -294,8 +326,9 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
                 />
               </View>
             </Field>
+            )}
 
-            {paymentType === 'ONLINE' ? (
+            {paymentType === 'ONLINE' && !fromBankLine ? (
               <Field label="UTR / reference no. (or attach a screenshot)" theme={theme}>
                 <TextInput
                   style={inputStyle(theme)}
@@ -307,7 +340,7 @@ export function AddMaintenanceModal({ visible, onClose, onSaved, prefill }: Prop
                 />
               </Field>
             ) : null}
-            {paymentType === 'ONLINE' ? (
+            {paymentType === 'ONLINE' && !fromBankLine ? (
               <Field label="Payment Screenshot (optional with UTR)" theme={theme}>
                 <Pressable
                   style={[inputStyle(theme), styles.screenshotBtn]}

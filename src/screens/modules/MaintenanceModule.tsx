@@ -1,6 +1,6 @@
 import { OfficeBillsView } from '../../components/bills/BillsViews';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { AddMaintenanceModal } from '../../components/maintenance/AddMaintenanceModal';
 import { Badge, paymentBadgeTone } from '../../components/dashboard/Badge';
 import { ExpenseRowCard } from '../../components/dashboard/ExpenseRowCard';
@@ -12,8 +12,11 @@ import { SectionCard } from '../../components/dashboard/SectionCard';
 import {
   fetchMaintenanceHistory,
   fetchMaintenancePending,
+  fetchPayLink,
+  resetPayLink,
   sendPendingReminder,
 } from '../../services/api';
+import { apiErrorMessage } from '../../utils/apiError';
 import { useAppAlert } from '../../context/AppAlertContext';
 import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { usePagedLoad } from '../../hooks/usePagedLoad';
@@ -22,12 +25,13 @@ import { formatDate, formatInr } from '../../utils/format';
 import { unitName } from '../../utils/unitName';
 
 export function MaintenanceModule() {
-  const { alert } = useAppAlert();
+  const { alert, confirm } = useAppAlert();
   const { theme } = useTheme();
   const [modalOpen, setModalOpen] = useState(false);
   const pending = useAsyncLoad(fetchMaintenancePending, []);
   const history = usePagedLoad(fetchMaintenanceHistory, (row) => String(row.expenseId));
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [linkId, setLinkId] = useState<string | null>(null);
 
   async function onReminder(memberId: string) {
     setSendingId(memberId);
@@ -39,6 +43,35 @@ export function MaintenanceModule() {
     } finally {
       setSendingId(null);
     }
+  }
+
+  /** v26: the flat's private pay link (UPI QR + UTR, no app), shared on WhatsApp or any app. */
+  async function onSharePayLink(memberId: string) {
+    setLinkId(memberId);
+    try {
+      const link = await fetchPayLink(memberId);
+      await Share.share({ message: link.shareText });
+    } catch (e: unknown) {
+      alert('Pay link', apiErrorMessage(e, 'Could not get the pay link'), { variant: 'error' });
+    } finally {
+      setLinkId(null);
+    }
+  }
+
+  function onResetPayLink(memberId: string, flat: string) {
+    confirm({
+      title: `New pay link for ${unitName(flat)}?`,
+      message: 'The old link stops working at once. Use this if the link was sent to the wrong person.',
+      confirmText: 'Make new link',
+      onConfirm: async () => {
+        try {
+          const link = await resetPayLink(memberId);
+          await Share.share({ message: link.shareText });
+        } catch (e: unknown) {
+          alert('Pay link', apiErrorMessage(e, 'Could not make a new link'), { variant: 'error' });
+        }
+      },
+    });
   }
 
   function refreshAll() {
@@ -92,6 +125,17 @@ export function MaintenanceModule() {
                   >
                     <Text style={styles.reminderText}>
                       {sendingId === row.memberId ? 'Sending…' : 'Send Reminder'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.linkBtn, { borderColor: theme.accent }]}
+                    disabled={linkId === row.memberId}
+                    onPress={() => void onSharePayLink(row.memberId)}
+                    onLongPress={() => onResetPayLink(row.memberId, row.flatNumber)}
+                    accessibilityHint="Long-press to make a new link"
+                  >
+                    <Text style={[styles.linkText, { color: theme.accent }]}>
+                      {linkId === row.memberId ? 'Opening…' : 'Share pay link (no app needed)'}
                     </Text>
                   </Pressable>
                 </View>
@@ -164,6 +208,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   reminderText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  linkBtn: { marginTop: 6, borderRadius: 6, paddingVertical: 9, alignItems: 'center', borderWidth: 1 },
+  linkText: { fontWeight: '700', fontSize: 13 },
   disabled: { opacity: 0.45 },
   addBtn: {
     paddingHorizontal: 12,

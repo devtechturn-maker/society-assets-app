@@ -1021,6 +1021,11 @@ export async function removeSocietyPaymentQr(): Promise<SocietyBankDetails> {
 }
 
 /** QR image path for the signed-in user (member screen or society office); the version busts the image cache. */
+/** v26: a UPI QR with the society's UPI ID, this flat's amount due and its note (made by the server). */
+export function memberUpiQrPath(monthsAhead?: number, amount?: number): string {
+  return `/member/maintenance/upi-qr?monthsAhead=${monthsAhead ?? 1}&v=${encodeURIComponent(String(amount ?? 0))}`;
+}
+
 export function societyPaymentQrPath(portal: 'member' | 'society', updatedAt?: string | null): string {
   const base = portal === 'member' ? '/member/maintenance/payment-qr' : '/society/settings/bank-details/qr';
   return `${base}?v=${encodeURIComponent(updatedAt ?? '0')}`;
@@ -1161,6 +1166,28 @@ export async function approveMatchedBankLines(statementId: string) {
     undefined,
     { timeout: 120000 }
   );
+  return data.data;
+}
+
+/** v26: record an unmatched bank credit as maintenance for a flat; the line then shows as recorded. */
+export async function recordBankLine(
+  statementId: string,
+  lineId: string,
+  body: { memberId: string; collectBalance?: boolean; fromMonth?: string; toMonth?: string | null }
+) {
+  const { data } = await client.post<ApiResponse<import('../types/api').BankStatementDetail>>(
+    `/society/bank-statements/${statementId}/lines/${lineId}/record`,
+    body
+  );
+  return data.data;
+}
+
+/** v26: a flat's private pay link (made on first use), for residents without the app. */
+export const fetchPayLink = (memberId: string) =>
+  getData<import('../types/api').PayLink>(`/society/pay-links/${memberId}`);
+
+export async function resetPayLink(memberId: string) {
+  const { data } = await client.post<ApiResponse<import('../types/api').PayLink>>(`/society/pay-links/${memberId}/reset`);
   return data.data;
 }
 

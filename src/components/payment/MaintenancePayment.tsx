@@ -29,6 +29,7 @@ import {
   fetchMemberMaintenanceDueAhead,
   memberPaymentScreenshotPath,
   societyPaymentQrPath,
+  memberUpiQrPath,
   submitMaintenancePayment,
 } from '../../services/api';
 import type {
@@ -100,28 +101,35 @@ export function SocietyQrCard({
   portal,
   amount,
   note,
+  upiLink,
+  upiQrPath,
 }: {
   details: SocietyBankDetails;
   portal: 'member' | 'society';
   amount?: number;
   note?: string;
+  /** v26: ready-made UPI link from the server (amount + flat note). */
+  upiLink?: string | null;
+  /** v26: QR made by the server with the amount and note filled in; else the society's uploaded QR. */
+  upiQrPath?: string | null;
 }) {
   const { theme } = useTheme();
   const { toast } = useAppAlert();
   const [sharing, setSharing] = useState(false);
-  const path = societyPaymentQrPath(portal, details.qrUpdatedAt);
+  const path = upiQrPath ?? societyPaymentQrPath(portal, details.qrUpdatedAt);
+  const filled = !!upiQrPath;
 
   async function shareQr() {
     setSharing(true);
     try {
       const token = await getToken();
-      const target = await secureCachePath('society-payment-qr.jpg');
+      const target = await secureCachePath(filled ? 'maintenance-upi-qr.png' : 'society-payment-qr.jpg');
       const result = await FileSystem.downloadAsync(`${API_BASE_URL}${path}`, target, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (result.status !== 200) throw new Error('Could not load the QR code');
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(result.uri, { mimeType: 'image/jpeg', dialogTitle: 'Society payment QR' });
+        await Sharing.shareAsync(result.uri, { mimeType: filled ? 'image/png' : 'image/jpeg', dialogTitle: 'Society payment QR' });
       }
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not share the QR code', 'error');
@@ -139,7 +147,7 @@ export function SocietyQrCard({
       note ? `tn=${encodeURIComponent(note)}` : '',
     ].filter(Boolean);
     try {
-      await Linking.openURL(`upi://pay?${params.join('&')}`);
+      await Linking.openURL(upiLink || `upi://pay?${params.join('&')}`);
     } catch {
       toast('No UPI app found. Scan the QR code from another phone or pay to the bank account.', 'error');
     }
@@ -161,10 +169,17 @@ export function SocietyQrCard({
         <Text style={[styles.qrPayee, { color: theme.text }]}>Payee: {details.accountHolderName}</Text>
       ) : null}
       <Text style={[styles.copyHint, { color: theme.textMuted, textAlign: 'center' }]}>
-        Scan with PhonePe, Google Pay, Paytm or any UPI app. Check the payee name before you pay.
+        {filled
+          ? 'Scan with PhonePe, Google Pay, Paytm or any UPI app. The amount and note are filled in. Check the payee name before you pay.'
+          : 'Scan with PhonePe, Google Pay, Paytm or any UPI app. Check the payee name before you pay.'}
       </Text>
+      {note ? (
+        <Text selectable style={[styles.copyHint, { color: theme.text, textAlign: 'center' }]}>
+          UPI note: {note}
+        </Text>
+      ) : null}
       <View style={styles.qrActions}>
-        {details.upiId ? (
+        {details.upiId || upiLink ? (
           <Pressable onPress={() => void openUpiApp()} style={[styles.qrBtn, { backgroundColor: theme.accent }]}>
             <Ionicons name="phone-portrait-outline" size={16} color="#fff" />
             <Text style={styles.qrBtnTextLight}>Pay with UPI app</Text>
@@ -230,6 +245,11 @@ export function ScreenshotViewer({ path, onClose }: { path: string | null; onClo
 }
 
 /** One submitted payment: months, amount, how it was paid, status and (if rejected) why. */
+/** v26: the UPI note from the server (flat code first, so the bank statement shows the flat); older servers: months only. */
+function upiNoteOf(due: MemberMaintenanceDue): string {
+  return due.upiNote || `Maintenance ${monthsLabel(due.maintenanceFromMonth, due.maintenanceToMonth)}`;
+}
+
 export function SubmissionRow({
   item,
   screenshotPath,
@@ -265,6 +285,12 @@ export function SubmissionRow({
             </Text>
           ) : null}
           {item.memberNote ? <Text style={[styles.meta, { color: theme.textMuted }]}>“{item.memberNote}”</Text> : null}
+          {showFlat && item.source === 'LINK' ? (
+            <Text style={[styles.meta, { color: theme.textMuted }]}>Sent from the pay link</Text>
+          ) : null}
+          {!showFlat && item.status === 'PENDING_REVIEW' && item.bankCheck === 'FOUND' ? (
+            <Text style={[styles.meta, { color: '#15803d', fontWeight: '700' }]}>✓ Verified by bank · waiting for approval</Text>
+          ) : null}
         </View>
       </View>
       <View style={styles.rowStatus}>
@@ -373,12 +399,14 @@ function SubmitPaymentSheet({
             <Text style={[styles.dueAmount, { color: theme.text }]}>{inr(due.payableAmount)}</Text>
             <Text style={[styles.meta, { color: theme.textMuted }]}>Transfer exactly this amount, then fill in the details below.</Text>
           </View>
-          {due.bankDetails.hasQrCode ? (
+          {due.bankDetails.hasQrCode || due.upiQrAvailable ? (
             <SocietyQrCard
               details={due.bankDetails}
               portal="member"
               amount={due.payableAmount}
-              note={`Maintenance ${monthsLabel(due.maintenanceFromMonth, due.maintenanceToMonth)}`}
+              note={upiNoteOf(due)}
+              upiLink={due.upiLink}
+              upiQrPath={due.upiQrAvailable ? memberUpiQrPath(due.monthsAhead, due.payableAmount) : null}
             />
           ) : null}
           <BankDetailsCard details={due.bankDetails} />
@@ -707,8 +735,15 @@ export function MaintenancePaymentPanel({
               ) : null}
             </>
           ) : null}
-          {!compact && due.bankDetails.hasQrCode && due.canSubmit ? (
-            <SocietyQrCard details={due.bankDetails} portal="member" amount={due.payableAmount} note={`Maintenance ${monthsLabel(due.maintenanceFromMonth, due.maintenanceToMonth)}`} />
+          {!compact && (due.bankDetails.hasQrCode || due.upiQrAvailable) && due.canSubmit ? (
+            <SocietyQrCard
+              details={due.bankDetails}
+              portal="member"
+              amount={due.payableAmount}
+              note={upiNoteOf(due)}
+              upiLink={due.upiLink}
+              upiQrPath={due.upiQrAvailable ? memberUpiQrPath(due.monthsAhead, due.payableAmount) : null}
+            />
           ) : null}
           {!compact && due.bankDetails.configured ? <BankDetailsCard details={due.bankDetails} /> : null}
           {due.canSubmit ? (

@@ -384,6 +384,8 @@ export interface MaintenancePaymentSubmission {
   status: MaintenancePaymentStatus;
   /** v21: FOUND in an uploaded bank statement, NOT_FOUND although a statement covers the date, or NO_STATEMENT. */
   bankCheck?: 'FOUND' | 'NOT_FOUND' | 'NO_STATEMENT';
+  /** v26: APP, or LINK when sent from the flat's pay link. */
+  source?: 'APP' | 'LINK';
   rejectionReason?: string | null;
   reviewedByName?: string | null;
   reviewedAt?: string | null;
@@ -425,6 +427,10 @@ export interface MemberMaintenanceDue {
   canSubmit: boolean;
   submitUnavailableMessage?: string;
   submissions: MaintenancePaymentSubmission[];
+  /** v26: UPI note with the flat code (shows in the society's bank statement), and a UPI link / QR with amount + note. */
+  upiNote?: string;
+  upiLink?: string | null;
+  upiQrAvailable?: boolean;
   /** Online payment through Cashfree, when the society has turned it on. */
   onlinePayment?: { available: boolean; provider?: string; message?: string };
 }
@@ -713,6 +719,24 @@ export interface BankStatementLine {
   flatNumber?: string;
   memberName?: string;
   submittedAmount?: number;
+  /** v26: recorded for a flat straight from this line. */
+  recordedFlat?: string;
+  recordedBy?: string;
+  recordedAt?: string;
+  /** v26: flat found from the UPI note (flat code) in the narration. */
+  suggestedMemberId?: string;
+  suggestedFlat?: string;
+  suggestedName?: string;
+}
+
+/** v26: a flat's private pay link. */
+export interface PayLink {
+  memberId: string;
+  flatNumber: string;
+  memberName: string;
+  url: string;
+  createdAt?: string | null;
+  shareText: string;
 }
 
 export interface BankStatementDetail {

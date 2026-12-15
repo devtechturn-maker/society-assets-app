@@ -461,7 +461,7 @@ export function SocietyShell({ user, onLogout, onUserUpdated, onSwitchRole }: Pr
           return;
         }
         if (opened.type.startsWith('MAINTENANCE_')) {
-          openRecordFromNotification(opened.type === 'MAINTENANCE_PAYMENT_SUBMITTED' ? 'member-payments' : 'maintenance');
+          openRecordFromNotification(opened.type === 'MAINTENANCE_PAYMENT_SUBMITTED' || opened.type === 'MAINTENANCE_PAYMENTS_WAITING' ? 'member-payments' : 'maintenance');
           return;
         }
         if (opened.meetingId || opened.type.startsWith('MEETING_')) {

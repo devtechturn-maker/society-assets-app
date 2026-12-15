@@ -181,9 +181,22 @@ export function BankStatementView({ onApproved }: { onApproved: () => void }) {
                     {l.utr ? `UTR ${l.utr} · ` : ''}
                     {l.narration}
                   </Text>
+                  {l.recordedFlat ? (
+                    <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                      Recorded for {unitName(l.recordedFlat)}
+                      {l.recordedBy ? ` by ${l.recordedBy}` : ''}
+                    </Text>
+                  ) : null}
+                  {l.status === 'UNKNOWN' && l.suggestedFlat ? (
+                    <Text style={{ color: '#7c3aed', fontSize: 12, fontWeight: '700' }}>
+                      Looks like {unitName(l.suggestedFlat)} · {l.suggestedName} (from the UPI note)
+                    </Text>
+                  ) : null}
                   {l.status === 'UNKNOWN' ? (
                     <Pressable onPress={() => setRecording(l)}>
-                      <Text style={{ color: theme.accent, fontWeight: '700', marginTop: 4 }}>Record for a flat</Text>
+                      <Text style={{ color: theme.accent, fontWeight: '700', marginTop: 4 }}>
+                        {l.suggestedFlat ? `Record for ${unitName(l.suggestedFlat)}` : 'Record for a flat'}
+                      </Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -200,7 +213,18 @@ export function BankStatementView({ onApproved }: { onApproved: () => void }) {
             setRecording(null);
             void open(detail.statementId);
           }}
-          prefill={recording ? { amount: recording.amount, date: recording.date, referenceNo: recording.utr, note: 'From bank statement' } : null}
+          prefill={
+            recording
+              ? {
+                  amount: recording.amount,
+                  date: recording.date,
+                  referenceNo: recording.utr ?? recording.reference,
+                  note: 'From bank statement',
+                  memberId: recording.suggestedMemberId ?? null,
+                  bankLine: { statementId: detail.statementId, lineId: recording.lineId },
+                }
+              : null
+          }
         />
       </ScrollView>
     );
