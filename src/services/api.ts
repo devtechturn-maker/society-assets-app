@@ -1,5 +1,7 @@
 import axios from 'axios';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 import { secureCachePath } from './secureFileCache';
 import { API_BASE_URL } from '../config/env';
 import { clearSession, getRefreshToken, getToken, updateStoredUser } from './storage';
@@ -2384,4 +2386,51 @@ export async function revokeServerSession(): Promise<void> {
   } catch {
     // Offline or token already invalid: the local session is cleared anyway.
   }
+}
+
+// ---- v25: plan flat count (chairman asks with an email code; committee can report) ----
+
+function deviceHeaders(): Record<string, string> {
+  const model = [Device.manufacturer, Device.modelName, Device.osName, Device.osVersion].filter(Boolean).join(' ');
+  const version = Constants.expoConfig?.version ?? '';
+  const code = Constants.expoConfig?.android?.versionCode;
+  return {
+    'X-Device-Model': model.slice(0, 120),
+    'X-App-Version': `${version}${code ? ` (${code})` : ''}`,
+  };
+}
+
+export const fetchFlatCount = () =>
+  getData<import('../types/api').FlatCountStatus>('/society/subscription/flat-count');
+
+export async function startFlatCountChange(newCount: number, reason: string) {
+  const { data } = await client.post<ApiResponse<import('../types/api').FlatCountStart>>(
+    '/society/subscription/flat-count/requests',
+    { newCount, reason },
+    { headers: deviceHeaders() },
+  );
+  return data.data;
+}
+
+export async function confirmFlatCountChange(requestId: string, code: string) {
+  const { data } = await client.post<ApiResponse<import('../types/api').FlatCountChange>>(
+    `/society/subscription/flat-count/requests/${requestId}/confirm`,
+    { code },
+  );
+  return data.data;
+}
+
+export async function cancelFlatCountChange(requestId: string) {
+  const { data } = await client.post<ApiResponse<import('../types/api').FlatCountChange>>(
+    `/society/subscription/flat-count/requests/${requestId}/cancel`,
+  );
+  return data.data;
+}
+
+export async function disputeFlatCountChange(requestId: string, note: string) {
+  const { data } = await client.post<ApiResponse<import('../types/api').FlatCountChange>>(
+    `/society/subscription/flat-count/requests/${requestId}/dispute`,
+    { note },
+  );
+  return data.data;
 }

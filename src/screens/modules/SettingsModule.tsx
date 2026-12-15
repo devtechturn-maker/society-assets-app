@@ -3,6 +3,7 @@ import { ChargesSection } from '../../components/charges/ChargesSection';
 import { FlatAreasSection } from '../../components/charges/FlatAreasSection';
 import { BulkImportSection } from '../../components/charges/BulkImportSection';
 import { TeamSection } from '../../components/office/TeamSection';
+import { FlatCountSection } from '../../components/office/FlatCountSection';
 import { ActivityLogSection } from '../../components/office/ActivityLogSection';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -36,7 +37,7 @@ import { useAsyncLoad } from '../../hooks/useAsyncLoad';
 import { useTheme } from '../../theme/ThemeContext';
 import type { MaintenanceSettings } from '../../types/api';
 
-type ServicesSectionKey = 'security' | 'maintenance' | 'payments' | 'contracts' | 'team' | 'activity' | 'charges' | 'areas' | 'imports';
+type ServicesSectionKey = 'security' | 'maintenance' | 'payments' | 'contracts' | 'team' | 'activity' | 'charges' | 'areas' | 'imports' | 'flatCount';
 
 function ServicesAccordionSection({
   title,
@@ -151,6 +152,7 @@ export function SettingsModule() {
     charges: false,
     areas: false,
     imports: false,
+    flatCount: false,
   });
 
   function toggleSection(section: ServicesSectionKey) {
@@ -360,6 +362,16 @@ export function SettingsModule() {
       keyboardShouldPersistTaps="handled"
     >
       {pageLoading ? <ListLoading /> : null}
+
+      {!pageLoading ? (
+      <ServicesAccordionSection
+        title="Plan flat count"
+        expanded={expandedSections.flatCount}
+        onToggle={() => toggleSection('flatCount')}
+      >
+        {expandedSections.flatCount ? <FlatCountSection /> : null}
+      </ServicesAccordionSection>
+      ) : null}
 
       {!pageLoading && lockedBy(planAccess, 'charges') === null ? (
       <ServicesAccordionSection

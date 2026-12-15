@@ -1623,3 +1623,48 @@ export interface FlatTenancyInput {
   startDate: string;
   endDate: string;
 }
+
+/** v25: one change to the flat count the plan is billed for. */
+export interface FlatCountChange {
+  id: string;
+  kind: 'INCREASE' | 'DECREASE';
+  source: 'REQUEST' | 'LIST';
+  status: 'PENDING' | 'APPLIED' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | string;
+  oldCount: number;
+  newCount: number;
+  reason: string | null;
+  requestedAt: string;
+  approvableAt: string | null;
+  decidedAt: string | null;
+  adminNote: string | null;
+  disputed: boolean;
+  prorataAmount: number | null;
+  prorataDays: number | null;
+  prorataMonthDays: number | null;
+  prorataStatus: string | null;
+  prorataNote: string | null;
+  requestedBy: string | null;
+  canCancel: boolean;
+  canDispute: boolean;
+}
+
+export interface FlatCountStatus {
+  billedFlats: number;
+  listedFlats: number;
+  members: number;
+  canRequest: boolean;
+  canDispute: boolean;
+  chairmanEmail: string | null;
+  openRequest: FlatCountChange | null;
+  history: FlatCountChange[];
+}
+
+export interface FlatCountStart {
+  requestId: string;
+  sentTo: string | null;
+  expiresInMinutes: number;
+  kind: 'INCREASE' | 'DECREASE';
+  oldCount: number;
+  newCount: number;
+  sandboxCode?: string;
+}
